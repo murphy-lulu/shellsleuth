@@ -10,11 +10,13 @@ def make_client(s: Settings) -> OpenAI:
     return OpenAI(api_key=s.api_key, base_url=s.base_url, timeout=60.0, max_retries=2)
 
 
-def ask(client: OpenAI, s: Settings, messages: list[dict], tools: list[dict]):
-    return client.chat.completions.create(
-        model=s.model,
-        messages=messages,
-        tools=tools,
-        tool_choice="auto",
-        temperature=0,
-    )
+def ask(client: OpenAI, s: Settings, messages: list[dict], tools: list[dict] | None = None, tool_choice: str = "auto"):
+    kwargs = {
+        "model": s.model,
+        "messages": messages,
+        "temperature": 0,
+    }
+    if tools is not None:
+        kwargs["tools"] = tools
+        kwargs["tool_choice"] = tool_choice
+    return client.chat.completions.create(**kwargs)

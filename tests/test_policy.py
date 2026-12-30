@@ -22,6 +22,7 @@ class PolicyAllowTests(unittest.TestCase):
             "mount -l",
             "dmesg",
             "grep -E 'error|fail' /var/log/syslog",
+            "nproc",
         ]:
             with self.subTest(cmd=cmd):
                 self.assertTrue(check_command(cmd).allowed, cmd)

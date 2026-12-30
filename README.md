@@ -51,7 +51,7 @@ copy .env.example .env   # 填入自己的 API key 与 Kali 账户密码
 
 ## 评测
 
-自建 6 场景评测（5 个故障注入 + 1 个健康基线）：同一代码跑两遍，分别为 **6/6** 与 **5/6**（合计 11/12），平均每场景约 18k tokens、6–7 秒。第二遍 `suspicious_cron` 因达到最大轮数未输出结论而失败，复盘中。方法、逐场景结果与失败分析见 [EVAL.md](EVAL.md)。
+自建 6 场景评测（5 个故障注入 + 1 个健康基线）。v0.1 两遍分别为 **6/6** 与 **5/6**，第二遍 `suspicious_cron` 因达到最大轮数未输出结论而失败；v0.2 加入收敛 prompt、轮数用尽强制总结（`forced_final`）与 `nproc` 白名单后，连续两遍 **6/6**，其中 Run B 的 `suspicious_cron` 触及上限后被 `forced_final` 兜底通过。token 波动较大（约 1.6 万–2.9 万/场景）。方法、逐场景结果与失败分析见 [EVAL.md](EVAL.md)。
 
 ## 里程碑
 

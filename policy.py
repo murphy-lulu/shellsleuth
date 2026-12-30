@@ -9,7 +9,7 @@ ALLOWED_COMMANDS = frozenset(
         "df", "du", "ls", "find", "ps", "free", "uptime", "uname", "id", "whoami",
         "who", "w", "last", "lastb", "ss", "cat", "head", "tail", "grep", "wc",
         "journalctl", "systemctl", "crontab", "date", "hostname", "dmesg",
-        "lsblk", "mount",
+        "lsblk", "mount", "nproc",
     }
 )
 

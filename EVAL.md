@@ -67,6 +67,41 @@ trace 显示 Agent 第 1 轮就执行了 `crontab -l`，输出里明确有
 5. **评测痕迹可见**：harness 的 pid 文件（`/home/agent/.eval_*`）在 extra_listener 场景被 Agent 用来佐证。后续把 harness 文件移到 `/tmp` 或用非文件方式记录，减少对真实性的影响。
 6. **判分简单**：仅关键词匹配最终答案，可能高估（命中关键词但推理错）或低估（实质正确但措辞不同）；6 个场景规模小，只能说明“在这套自建小场景集上通过”，不代表总体能力。
 
+## v0.2 迭代（修复“找到但没交付”）
+
+改动（本科生亲手修改，我只是修正了缩进和补了文件末尾换行）：
+
+1. `policy.py` 白名单加入 `nproc`，并同步到 prompt、工具说明与单测
+2. `SYSTEM_PROMPT` 第 5 条加入“一旦定位到根因立即停止扩大排查范围并输出最终结论”
+3. `llm.ask()` 的 `tools` 改为可选；`agent.py` 在轮数用尽时（`for...else`）追加一条 user 消息，**不带工具**再问模型一次，强制它基于已有证据输出结论（trace 事件 `forced_final`）
+
+迭代后连续跑两遍（2026-12-31 04:2x，同一代码、同一模型）：
+
+| 运行 | 通过 | 平均轮数 | 平均命令数 | 合计 tokens | 策略拒绝 | 被拒命令 |
+|---|---|---|---|---|---|---|
+| v0.2 Run A | 6/6 | 4.83 | 8.17 | 98,272 | 1 | `systemctl --failed` |
+| v0.2 Run B | 6/6 | 5.67 | 9.50 | 172,246 | 0 | — |
+
+逐场景（v0.2 Run B，即当前 `eval/results.json`）：
+
+| 场景 | 结果 | 轮数 | 命令数 | tokens | 耗时 | 备注 |
+|---|---|---|---|---|---|---|
+| healthy_baseline | PASS | 8 | 15 | 45,959 | 11.8s | 第 8 轮正常收尾 |
+| cpu_hog | PASS | 4 | 6 | 12,816 | 6.2s | |
+| mem_hog | PASS | 4 | 6 | 15,079 | 6.6s | |
+| big_file | PASS | 5 | 6 | 9,215 | 6.6s | |
+| suspicious_cron | PASS | 8 | 16 | 69,232 | 12.4s | 触及上限，`forced_final` 兜底后通过 |
+| extra_listener | PASS | 5 | 8 | 19,945 | 8.8s | |
+
+发现：
+
+1. **修复有效**：上次失败的 suspicious_cron 在 v0.2 Run B 同样跑到 8 轮上限，但 `forced_final` 触发后给出了结论并命中判分；trace 里能看到 `max_rounds_exhausted` 紧跟着 `forced_final`。
+2. **强制收敛不等于更便宜**：Run B 的基线 8 轮 / 45,959 tokens、cron 69,232 tokens，总 tokens 比 Run A 高约 75%。prompt 的“立即收敛”没有让模型明显少探索；它保证的是“一定交付结论”，不保证省 token。下一步可考虑：每轮最多 1 个工具调用、显式 `finish` 工具、降低 MAX_ROUNDS。
+3. **又一处白名单误拒**：Run A 基线里模型尝试 `systemctl --failed`，被拒——校验器要求出现只读子命令，而 `--failed` 是选项形式。模型随后换了写法完成任务。候选修复：允许 `systemctl --failed`。
+4. **有结论 ≠ 结论可靠**：Run B cron 的强制结论说“（cron）该次执行耗时约 21 秒，说明 curl 确实发起了网络请求”，并暗示 `.bashrc.original` 说明文件被改过——现有证据只能说明 cron 执行过这条命令，不能证明网络请求成功或文件被篡改。后续判分应加入“证据/不确定性”检查。
+
+结果文件：`eval/results_run1.json`、`eval/results_run2.json`（v0.1）；`eval/results_v0.2_run1.json`、`eval/results_v0.2_run2.json`（v0.2，`eval/results.json` 为 v0.2 Run B）。
+
 ## 复现
 
 ```powershell
@@ -78,7 +113,7 @@ cd C:\Users\123\Desktop\dsh\agent-portfolio\01-terminal-triage-agent
 
 注意：评测会在 Kali 上短暂写入/运行故障进程并自动清理；评测前先给 Kali 打快照。cron 场景会短暂安装一条指向保留地址 `198.51.100.7` 的定时任务，评测开始和结束时都会删除。
 
-每次运行都会覆盖 `eval/results.json`；需要保留某次结果时请另存（Run 1 已另存为 `eval/results_run1.json`）。
+每次运行都会覆盖 `eval/results.json`；需要保留某次结果时请另存（历次结果已按 `results_run1.json`、`results_run2.json`、`results_v0.2_run1.json`、`results_v0.2_run2.json` 归档）。
 
 ## 下一步
 
