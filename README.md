@@ -49,6 +49,10 @@ copy .env.example .env   # 填入自己的 API key 与 Kali 账户密码
 - `AutoAddPolicy` 仅用于实验机；项目二固定 host key
 - `runs/` 中的轨迹可能包含主机信息，默认不进仓库
 
+## 评测
+
+自建 6 场景评测（5 个故障注入 + 1 个健康基线）：**6/6 通过**，平均 4.83 轮 / 7.83 条命令 / 6.6 秒，合计 98,227 tokens。方法、逐场景结果与失败分析见 [EVAL.md](EVAL.md)。
+
 ## 里程碑
 
 - [x] D1 环境准备（Kali 快照、SSH、低权限用户）
@@ -56,7 +60,7 @@ copy .env.example .env   # 填入自己的 API key 与 Kali 账户密码
 - [x] D3 SSH 执行模块
 - [x] D4 Agent loop + trace
 - [x] D5 命令安全策略
-- [ ] D6 故障场景与评测
+- [x] D6 故障场景与评测
 - [ ] D7 README 完善、博客、发布
 
 ## 评测结果
